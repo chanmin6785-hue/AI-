@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 기반 미래 열지도 및 선제 냉각 시스템</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    background: #05080f;
+    color: #d4dce8;
+    min-height: 100vh;
+    overflow-x: hidden;
+}
+.container { max-width: 1800px; margin: 0 auto; padding: 16px; }
+header {
+    text-align: center;
+    padding: 18px;
+    background: linear-gradient(135deg, rgba(0,30,60,0.6), rgba(20,10,40,0.6));
+    border-radius: 12px;
+    border: 1px solid rgba(0,212,255,0.15);
+    margin-bottom: 16px;
+}
+h1 {
+    font-size: 1.8em;
+    background: linear-gradient(90deg, #00d4ff, #7b2ff7);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 6px;
+}
+.subtitle { color: #7a8699; font-size: 0.95em; }
+
+.stats-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.stat-card {
+    background: linear-gradient(135deg, rgba(15,25,45,0.8), rgba(10,15,30,0.8));
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(0,212,255,0.15);
+    position: relative;
+    overflow: hidden;
+}
+.stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: linear-gradient(180deg, #00d4ff, #7b2ff7);
+}
+.stat-label { color: #7a8699; font-size: 0.78em; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.stat-value { font-size: 1.6em; font-weight: 700; color: #00d4ff; }
+.stat-unit { font-size: 0.55em; color: #7a8699; margin-left: 3px; }
+.stat-trend { font-size: 0.75em; margin-top: 4px; }
+.trend-up { color: #ff6b6b; }
+.trend-down { color: #4caf50; }
+
+.main-grid {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+.panel {
+    background: linear-gradient(135deg, rgba(15,25,45,0.7), rgba(10,15,30,0.7));
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid rgba(0,212,255,0.12);
+    backdrop-filter: blur(10px);
+}
+.panel-title {
+    font-size: 1.05em;
+    margin-bottom: 12px;
+    color: #00d4ff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+}
+.panel-title::before {
+    content: '';
+    width: 3px; height: 16px;
+    background: linear-gradient(180deg, #00d4ff, #7b2ff7);
+    border-radius: 2px;
+}
+
+.dc-view {
+    position: relative;
+    width: 100%;
+    height: 560px;
+    background: #0a0f1c;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(0,212,255,0.15);
+}
+#dcCanvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+
+.time-selector {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+.time-btn {
+    flex: 1;
+    padding: 8px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 6px;
+    color: #7a8699;
+    cursor: pointer;
+    font-size: 0.85em;
+    transition: all 0.25s;
+}
+.time-btn:hover { background: rgba(0,212,255,0.08); color: #00d4ff; }
+.time-btn.active {
+    background: linear-gradient(135deg, rgba(0,212,255,0.2), rgba(123,47,247,0.2));
+    border-color: #00d4ff;
+    color: #00d4ff;
+    box-shadow: 0 0 12px rgba(0,212,255,0.25);
+}
+
+.legend-box {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    background: rgba(5,10,20,0.9);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 0.8em;
+    border: 1px solid rgba(0,212,255,0.15);
+    backdrop-filter: blur(8px);
+}
+.legend-item { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.legend-swatch { width: 14px; height: 14px; border-radius: 3px; }
+
+.info-overlay {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(5,10,20,0.85);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 0.85em;
+    border: 1px solid rgba(0,212,255,0.2);
+    backdrop-filter: blur(8px);
+    min-width: 180px;
+}
+.info-overlay .label { color: #7a8699; font-size: 0.8em; }
+.info-overlay .val { color: #00d4ff; font-weight: 600; }
+
+.control-group {
+    background: rgba(0,0,0,0.25);
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+}
+.control-label {
+    display: block;
+    margin-bottom: 6px;
+    color: #7a8699;
+    font-size: 0.82em;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+.slider-container { display: flex; align-items: center; gap: 10px; }
+input[type="range"] {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.1);
+    outline: none;
+    -webkit-appearance: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #00d4ff, #7b2ff7);
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(0,212,255,0.5);
+}
+.slider-value {
+    min-width: 45px;
+    text-align: right;
+    color: #00d4ff;
+    font-weight: 600;
+    font-size: 0.9em;
+}
+
+.indicator {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: rgba(0,212,255,0.06);
+    border-radius: 6px;
+    margin-bottom: 6px;
+    font-size: 0.85em;
+    border: 1px solid rgba(0,212,255,0.08);
+}
+.dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #4caf50;
+    box-shadow: 0 0 8px #4caf50;
+    animation: pulse 1.8s infinite;
+}
+@keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(1.3); }
+}
+
+.btn {
+    width: 100%;
+    padding: 11px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.92em;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.25s;
+    margin-bottom: 8px;
+}
+.btn-primary {
+    background: linear-gradient(135deg, #00d4ff, #7b2ff7);
+    color: white;
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,212,255,0.35); }
+.btn-secondary {
+    background: rgba(255,255,255,0.06);
+    color: #d4dce8;
+    border: 1px solid rgba(255,255,255,0.12);
+}
+.btn-secondary:hover { background: rgba(255,255,255,0.1); }
+
+.savings-box {
+    background: linear-gradient(135deg, rgba(76,175,80,0.15), rgba(0,212,255,0.15));
+    padding: 14px;
+    border-radius: 10px;
+    text-align: center;
+    margin-top: 10px;
+    border: 1px solid rgba(76,175,80,0.2);
+}
+.savings-value {
+    font-size: 1.9em;
+    font-weight: 700;
+    color: #4caf50;
+    margin: 6px 0;
+    text-shadow: 0 0 12px rgba(76,175,80,0.4);
+}
+
+.bottom-grid {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 16px;
+}
+.chart-container { position: relative; height: 260px; }
+
+.job-list { max-height: 260px; overflow-y: auto; }
+.job-list::-webkit-scrollbar { width: 6px; }
+.job-list::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+.job-list::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.3); border-radius: 3px; }
+
+.job-item {
+    background: rgba(0,0,0,0.25);
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    border-left: 3px solid #7b2ff7;
+    transition: all 0.25s;
+}
+.job-item:hover { background: rgba(0,212,255,0.06); transform: translateX(3px); }
+.job-header { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.job-name { font-weight: 600; color: #00d4ff; font-size: 0.92em; }
+.job-status { padding: 2px 8px; border-radius: 10px; font-size: 0.72em; font-weight: 600; }
+.status-pending { background: rgba(255,193,7,0.15); color: #ffc107; }
+.status-running { background: rgba(0,212,255,0.15); color: #00d4ff; }
+.status-completed { background: rgba(76,175,80,0.15); color: #4caf50; }
+.job-details { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-size: 0.78em; color: #7a8699; }
+.job-details span:last-child { color: #d4dce8; text-align: right; }
+
+@media (max-width: 1200px) {
+    .main-grid, .bottom-grid { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>🌡️ AI 기반 미래 열지도 및 선제 냉각 시스템</h1>
+        <p class="subtitle">Data Center Real-Time Thermal Simulation · Proactive AI Cooling</p>
+    </header>
+
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="stat-label">평균 랙 온도</div>
+            <div class="stat-value" id="avgTemp">26.4<span class="stat-unit">°C</span></div>
+            <div class="stat-trend trend-up">▲ 0.3°C / 5min</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">최고 온도 랙</div>
+            <div class="stat-value" id="maxTemp">34.2<span class="stat-unit">°C</span></div>
+            <div class="stat-trend">Rack C-04</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">예측 피크 (30분)</div>
+            <div class="stat-value" id="predMax">38.7<span class="stat-unit">°C</span></div>
+            <div class="stat-trend trend-up">▲ 위험 구간</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">에너지 절감률</div>
+            <div class="stat-value" id="saving">23.5<span class="stat-unit">%</span></div>
+            <div class="stat-trend trend-down">▼ PUE 1.32 → 1.18</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">활성 CRAC</div>
+            <div class="stat-value" id="cracCount">6<span class="stat-unit">/8</span></div>
+            <div class="stat-trend">선제 가동 중</div>
+        </div>
+    </div>
+
+    <div class="main-grid">
+        <div class="panel">
+            <div class="panel-title">데이터센터 실시간 열지도 (실제 레이아웃 기반)</div>
+            <div class="time-selector">
+                <button class="time-btn active" data-time="0">🔴 현재</button>
+                <button class="time-btn" data-time="10">🟡 10분 후</button>
+                <button class="time-btn" data-time="20">🟠 20분 후</button>
+                <button class="time-btn" data-time="30">🔴 30분 후</button>
+                <button class="time-btn" data-time="-1">🔵 냉각 적용 후</button>
+            </div>
+            <div class="dc-view">
+                <canvas id="dcCanvas"></canvas>
+                <div class="info-overlay" id="rackInfo" style="display:none;">
+                    <div class="label">선택된 랙</div>
+                    <div class="val" id="rackName">-</div>
+                    <div class="label" style="margin-top:4px;">현재 온도</div>
+                    <div class="val" id="rackTemp">-</div>
+                    <div class="label" style="margin-top:4px;">부하</div>
+                    <div class="val" id="rackLoad">-</div>
+                    <div class="label" style="margin-top:4px;">작업</div>
+                    <div class="val" id="rackJob">-</div>
+                </div>
+                <div class="legend-box">
+                    <div class="legend-item"><div class="legend-swatch" style="background:linear-gradient(90deg,#1e88e5,#42a5f5);"></div><span>냉기 통로 (18-22°C)</span></div>
+                    <div class="legend-item"><div class="legend-swatch" style="background:linear-gradient(90deg,#43a047,#66bb6a);"></div><span>정상 (22-26°C)</span></div>
+                    <div class="legend-item"><div class="legend-swatch" style="background:linear-gradient(90deg,#fb8c00,#ffa726);"></div><span>주의 (26-32°C)</span></div>
+                    <div class="legend-item"><div class="legend-swatch" style="background:linear-gradient(90deg,#e53935,#ef5350);"></div><span>위험 (32°C+)</span></div>
+                    <div class="legend-item"><div class="legend-swatch" style="background:#546e7a;"></div><span>서버 랙</span></div>
+                    <div class="legend-item"><div class="legend-swatch" style="background:#0277bd;"></div><span>CRAC 냉각기</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title">AI 냉각 제어</div>
+
+            <div class="control-group">
+                <label class="control-label">예측 시간 범위</label>
+                <div class="slider-container">
+                    <input type="range" id="predictionRange" min="5" max="60" value="30" step="5">
+                    <span class="slider-value" id="predictionValue">30분</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label class="control-label">선제 냉각 민감도</label>
+                <div class="slider-container">
+                    <input type="range" id="coolingSensitivity" min="1" max="10" value="7">
+                    <span class="slider-value" id="sensitivityValue">7</span>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <label class="control-label">PUE 목표</label>
+                <div class="slider-container">
+                    <input type="range" id="pueTarget" min="110" max="150" value="120">
+                    <span class="slider-value" id="pueValue">1.20</span>
+                </div>
+            </div>
+
+            <div class="indicator"><div class="dot"></div><span>AI 열 예측 엔진 활성</span></div>
+            <div class="indicator"><div class="dot"></div><span>선제 냉각 시스템 가동</span></div>
+            <div class="indicator"><div class="dot"></div><span>작업 분산 스케줄러 작동</span></div>
+
+            <button class="btn btn-primary" id="optimizeBtn">⚡ AI 선제 냉각 최적화</button>
+            <button class="btn btn-secondary" id="resetBtn">↻ 시뮬레이션 초기화</button>
+
+            <div class="savings-box">
+                <div style="color:#7a8699; font-size:0.85em;">예상 월간 에너지 절감</div>
+                <div class="savings-value" id="savingsAmount">1,247 kWh</div>
+                <div style="color:#7a8699; font-size:0.8em;">CO₂ ↓ 532 kg</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="bottom-grid">
+        <div class="panel">
+            <div class="panel-title">온도 예측 추이 (실측 vs AI 예측 vs 냉각 적용)</div>
+            <div class="chart-container">
+                <canvas id="tempChart"></canvas>
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-title">GPU 작업 스케줄 (발열 예측 포함)</div>
+            <div class="job-list" id="jobList"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ============ 데이터센터 레이아웃 정의 ============
+const canvas = document.getElementById('dcCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * window.devicePixelRatio;
+    canvas.height = rect.height * window.devicePixelRatio;
+    ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+}
+resizeCanvas();
+window.addEventListener('resize', () => { resizeCanvas(); });
+
+const W = () => canvas.width / window.devicePixelRatio;
+const H = () => canvas.height / window.devicePixelRatio;
+
+// 랙 데이터 (실제 데이터센터 레이아웃)
+// 4행의 랙 배열, 각 행 사이에 통로
+// Cold aisle / Hot aisle 교차
+const racks = [];
+const rackRows = [
+    { y: 0.12, facing: 'down', aisle: 'cold' },
+    { y: 0.28, facing: 'up',   aisle: 'cold' },
+    { y: 0.48, facing: 'down', aisle: 'hot'  },
+    { y: 0.64, facing: 'up',   aisle: 'hot'  },
+    { y: 0.80, facing: 'down', aisle: 'cold' },
+];
+const racksPerRow = 10;
+const jobNames = ['GPT-4 파인튜닝', 'Stable Diffusion', 'BERT 추론', 'LLaMA 학습', '데이터 전처리', '비전 모델', '음성 인식', '추론 배치', '-', '-'];
+
+rackRows.forEach((row, ri) => {
+    for (let i = 0; i < racksPerRow; i++) {
+        const load = Math.random() * 0.8 + 0.2;
+        const baseTemp = 22 + load * 10 + Math.random() * 3;
+        racks.push({
+            id: `${String.fromCharCode(65+ri)}-${String(i+1).padStart(2,'0')}`,
+            row: ri,
+            col: i,
+            x: 0.08 + (i / racksPerRow) * 0.84,
+            y: row.y,
+            w: 0.075,
+            h: 0.08,
+            facing: row.facing,
+            aisle: row.aisle,
+            load: load,
+            temp: baseTemp,
+            baseTemp: baseTemp,
+            targetTemp: baseTemp,
+            cooling: 0,
+            job: jobNames[i] || '-',
+            gpu: Math.floor(load * 8),
+        });
+    }
+});
+
+// CRAC 유닛 (냉각기) - 양쪽 끝과 중앙
+const cracs = [
+    { x: 0.02, y: 0.20, power: 0.7, active: true },
+    { x: 0.02, y: 0.56, power: 0.8, active: true },
+    { x: 0.02, y: 0.88, power: 0.6, active: true },
+    { x: 0.96, y: 0.20, power: 0.75, active: true },
+    { x: 0.96, y: 0.56, power: 0.85, active: true },
+    { x: 0.96, y: 0.88, power: 0.65, active: true },
+    { x: 0.50, y: 0.02, power: 0.5, active: false },
+    { x: 0.50, y: 0.95, power: 0.5, active: false },
+];
+
+// 공기 흐름 입자
+const particles = [];
+for (let i = 0; i < 120; i++) {
+    particles.push({
+        x: Math.random(),
+        y: Math.random(),
+        vx: (Math.random() - 0.5) * 0.0008,
+        vy: (Math.random() - 0.5) * 0.0008,
+        life: Math.random() * 200,
+    });
+}
+
+// ============ 색상 유틸 ============
+function tempToColor(t, alpha = 1) {
+    // 18°C(파랑) → 24(초록) → 30(주황) → 38(빨강)
+    if (t <= 20) return `rgba(30,136,229,${alpha})`;
+    if (t <= 26) {
+        const p = (t - 20) / 6;
+        const r = Math.floor(30 + (67-30)*p);
+        const g = Math.floor(136 + (160-136)*p);
+        const b = Math.floor(229 + (71-229)*p);
+        return `rgba(${r},${g},${b},${alpha})`;
+    }
+    if (t <= 32) {
+        const p = (t - 26) / 6;
+        const r = Math.floor(67 + (251-67)*p);
+        const g = Math.floor(160 + (140-160)*p);
+        const b = Math.floor(71 + (0-71)*p);
+        return `rgba(${r},${g},${b},${alpha})`;
+    }
+    const p = Math.min(1, (t - 32) / 8);
+    const r = Math.floor(251 + (229-251)*p);
+    const g = Math.floor(140 - 140*p);
+    return `rgba(${r},${g},0,${alpha})`;
+}
+
+// ============ 미래 열 예측 ============
+let timeOffset = 0; // 분
+let coolingApplied = false;
+
+function predictFutureTemp(rack, minutes) {
+    const heatGen = rack.load * 0.25 * minutes;
+    const neighborHeat = racks
+        .filter(r => r !== rack && Math.abs(r.row - rack.row) <= 1 && Math.abs(r.col - rack.col) <= 1)
+        .reduce((s, r) => s + r.load * 0.05, 0) * minutes * 0.3;
+    let temp = rack.baseTemp + heatGen + neighborHeat;
+    if (coolingApplied) {
+        const coolEffect = rack.cooling * 8 + 3;
+        temp = Math.max(20, temp - coolEffect);
+    }
+    return temp;
+}
+
+function updateTemperatures() {
+    racks.forEach(r => {
+        r.targetTemp = predictFutureTemp(r, timeOffset);
+        r.temp += (r.targetTemp - r.temp) * 0.08;
+    });
+}
+
+// ============ 렌더링 ============
+function drawFloor() {
+    const w = W(), h = H();
+    // 바닥 - 데이터센터 타일 느낌
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#0a1220');
+    grad.addColorStop(1, '#0d1628');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // 타일 격자
+    ctx.strokeStyle = 'rgba(100,140,180,0.05)';
+    ctx.lineWidth = 1;
+    const tileSize = 30;
+    for (let x = 0; x < w; x += tileSize) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    for (let y = 0; y < h; y += tileSize) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+}
+
+function drawAisles() {
+    const w = W(), h = H();
+    // Cold / Hot aisle 표시
+    rackRows.forEach((row, i) => {
+        if (i % 2 === 0 && i < rackRows.length - 1) {
+            const y1 = row.y * h + 0.08 * h;
+            const y2 = rackRows[i+1].y * h;
+            const mid = (y1 + y2) / 2;
+            // Cold aisle (파란색 띠)
+            const g = ctx.createLinearGradient(0, y1, 0, y2);
+            g.addColorStop(0, 'rgba(30,136,229,0.08)');
+            g.addColorStop(0.5, 'rgba(30,136,229,0.18)');
+            g.addColorStop(1, 'rgba(30,136,229,0.08)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0.06 * w, y1, 0.88 * w, y2 - y1);
+
+            ctx.fillStyle = 'rgba(66,165,245,0.5)';
+            ctx.font = '10px sans-serif';
+            ctx.fillText('❄ COLD AISLE', 0.07 * w, mid + 3);
+        }
+    });
+    // Hot aisles
+    [2, 3].forEach(i => {
+        if (i < rackRows.length) {
+            const row = rackRows[i];
+            const y = row.y * h;
+            ctx.fillStyle = 'rgba(251,140,0,0.04)';
+            ctx.fillRect(0.06 * w, y - 0.02 * h, 0.88 * w, 0.12 * h);
+        }
+    });
+}
+
+function drawHeatField() {
+    const w = W(), h = H();
+    // 각 랙을 heat source로 하는 radial gradient 합성
+    ctx.globalCompositeOperation = 'lighter';
+    racks.forEach(r => {
+        const cx = (r.x + r.w/2) * w;
+        const cy = (r.y + r.h/2) * h;
+        const radius = Math.max(w, h) * 0.18 * (0.7 + r.load * 0.5);
+        const intensity = Math.min(1, (r.temp - 20) / 20);
+        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+        const col = tempToColor(r.temp);
+        grad.addColorStop(0, col.replace('rgba', 'rgba').replace(/[\d.]+\)$/, `${0.35 * intensity})`));
+        grad.addColorStop(0.4, col.replace(/[\d.]+\)$/, `${0.15 * intensity})`));
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+    });
+    ctx.globalCompositeOperation = 'source-over';
+}
+
+function drawRacks() {
+    const w = W(), h = H();
+    racks.forEach((r, idx) => {
+        const x = r.x * w;
+        const y = r.y * h;
+        const rw = r.w * w;
+        const rh = r.h * h;
+
+        // 랙 본체 (금속 느낌)
+        const bodyGrad = ctx.createLinearGradient(x, y, x, y + rh);
+        bodyGrad.addColorStop(0, '#3a4556');
+        bodyGrad.addColorStop(0.5, '#2a3342');
+        bodyGrad.addColorStop(1, '#1e2632');
+        ctx.fillStyle = bodyGrad;
+        ctx.fillRect(x, y, rw, rh);
+
+        // 랙 전면부 (서버 슬롯 느낌)
+        const slotCount = 6;
+        const slotH = (rh - 4) / slotCount;
+        for (let s = 0; s < slotCount; s++) {
+            const sy = y + 2 + s * slotH;
+            ctx.fillStyle = r.load > 0.7 ? '#1a1a1a' : '#0f1419';
+            ctx.fillRect(x + 2, sy, rw - 4, slotH - 1);
+            // LED
+            const ledColor = r.load > 0.85 ? '#ff3d3d' : r.load > 0.5 ? '#ffab00' : '#00e676';
+            ctx.fillStyle = ledColor;
+            ctx.fillRect(x + 4, sy + slotH/2 - 1, 3, 2);
+            if (r.load > 0.3) {
+                ctx.fillStyle = '#2979ff';
+                ctx.fillRect(x + 9, sy + slotH/2 - 1, 2, 2);
+            }
+        }
+
+        // 온도 오버레이
+        const tempAlpha = Math.min(0.55, (r.temp - 20) / 30);
+        ctx.fillStyle = tempToColor(r.temp, tempAlpha);
+        ctx.fillRect(x, y, rw, rh);
+
+        // 테두리
+        ctx.strokeStyle = r.temp > 34 ? '#ff3d3d' : r.temp > 28 ? '#ffab00' : 'rgba(100,150,200,0.3)';
+        ctx.lineWidth = r.temp > 34 ? 2 : 1;
+        ctx.strokeRect(x, y, rw, rh);
+
+        // 랙 ID
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.font = 'bold 9px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(r.id, x + rw/2, y + rh + 10);
+        ctx.textAlign = 'left';
+
+        // 냉각 작동 중이면 파란 오라
+        if (r.cooling > 0.1) {
+            ctx.strokeStyle = `rgba(0,212,255,${r.cooling * 0.8})`;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x - 2, y - 2, rw + 4, rh + 4);
+        }
+    });
+}
+
+function drawCRACs() {
+    const w = W(), h = H();
+    cracs.forEach((c, i) => {
+        const x = c.x * w;
+        const y = c.y * h;
+        const size = 28;
+
+        // 본체
+        const grad = ctx.createRadialGradient(x, y, 0, x, y, size);
+        grad.addColorStop(0, c.active ? '#0288d1' : '#37474f');
+        grad.addColorStop(1, c.active ? '#01579b' : '#263238');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 팬 블레이드
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Date.now() / (c.active ? 200 : 10000));
+        ctx.strokeStyle = c.active ? '#4fc3f7' : '#546e7a';
+        ctx.lineWidth = 2;
+        for (let b = 0; b < 4; b++) {
+            ctx.rotate(Math.PI / 2);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(size * 0.7, 0);
+            ctx.stroke();
+        }
+        ctx.restore();
+
+        // 테두리
+        ctx.strokeStyle = c.active ? '#4fc3f7' : '#455a64';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 라벨
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.font = '9px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`CRAC-${i+1}`, x, y + size + 12);
+        ctx.textAlign = 'left';
+
+        // 냉기 분사 효과
+        if (c.active) {
+            const puff = (Date.now() / 500 + i) % 1;
+            ctx.fillStyle = `rgba(79,195,247,${0.15 * (1 - puff)})`;
+            ctx.beginPath();
+            ctx.arc(x, y, size + puff * 30, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    });
+}
+
+function drawParticles() {
+    const w = W(), h = H();
+    particles.forEach(p => {
+        // 가까운 CRAC 쪽으로 끌어당김 (냉기 흐름)
+        let nearest = cracs[0], nd = 999;
+        cracs.forEach(c => {
+            if (!c.active) return;
+            const d = Math.hypot(p.x - c.x, p.y - c.y);
+            if (d < nd) { nd = d; nearest = c; }
+        });
+        const dx = nearest.x - p.x;
+        const dy = nearest.y - p.y;
+        p.vx += dx * 0.00003;
+        p.vy += dy * 0.00003;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+
+        if (p.life <= 0 || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) {
+            p.x = Math.random();
+            p.y = Math.random();
+            p.life = 100 + Math.random() * 150;
+        }
+
+        // 주변 온도에 따라 색상
+        let nearRack = racks[0], rd = 999;
+        racks.forEach(r => {
+            const d = Math.hypot(p.x - (r.x + r.w/2), p.y - (r.y + r.h/2));
+            if (d < rd) { rd = d; nearRack = r; }
+        });
+        const alpha = Math.min(0.6, 1 / (rd * 5 + 1));
+        ctx.fillStyle = tempToColor(nearRack.temp, alpha);
+        ctx.beginPath();
+        ctx.arc(p.x * w, p.y * h, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+    });
+}
+
+function drawCoolingWaves() {
+    if (!coolingApplied) return;
+    const w = W(), h = H();
+    const t = Date.now() / 1000;
+    cracs.forEach((c, i) => {
+        if (!c.active) return;
+        for (let ring = 0; ring < 3; ring++) {
+            const r = ((t * 40 + ring * 30 + i * 10) % 120);
+            ctx.strokeStyle = `rgba(0,212,255,${0.3 * (1 - r/120)})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(c.x * w, c.y * h, r, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+    });
+}
+
+function render() {
+    ctx.clearRect(0, 0, W(), H());
+    drawFloor();
+    drawAisles();
+    drawHeatField();
+    drawParticles();
+    drawRacks();
+    drawCRACs();
+    drawCoolingWaves();
+    updateTemperatures();
+    requestAnimationFrame(render);
+}
+render();
+
+// ============ 상호작용 ============
+let selectedRack = null;
+canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) / rect.width;
+    const my = (e.clientY - rect.top) / rect.height;
+    const hit = racks.find(r =>
+        mx >= r.x && mx <= r.x + r.w &&
+        my >= r.y && my <= r.y + r.h
+    );
+    const info = document.getElementById('rackInfo');
+    if (hit) {
+        selectedRack = hit;
+        info.style.display = 'block';
+        document.getElementById('rackName').textContent = hit.id;
+        document.getElementById('rackTemp').textContent = hit.temp.toFixed(1) + '°C';
+        document.getElementById('rackLoad').textContent = (hit.load * 100).toFixed(0) + '%';
+        document.getElementById('rackJob').textContent = hit.job;
+    } else {
+        info.style.display = 'none';
+    }
+});
+
+// 시간 버튼
+document.querySelectorAll('.time-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        const t = parseInt(this.dataset.time);
+        if (t === -1) {
+            coolingApplied = true;
+            timeOffset = 30;
+            // 선제 냉각: 위험 랙에 cooling 부여
+            racks.forEach(r => {
+                if (r.temp > 30) r.cooling = Math.min(1, (r.temp - 28) / 10);
+            });
+        } else {
+            timeOffset = t;
+            if (t === 0) {
+                coolingApplied = false;
+                racks.forEach(r => r.cooling = 0);
+            }
+        }
+    });
+});
+
+// 슬라이더
+document.getElementById('predictionRange').addEventListener('input', e => {
+    document.getElementById('predictionValue').textContent = e.target.value + '분';
+});
+document.getElementById('coolingSensitivity').addEventListener('input', e => {
+    document.getElementById('sensitivityValue').textContent = e.target.value;
+});
+document.getElementById('pueTarget').addEventListener('input', e => {
+    document.getElementById('pueValue').textContent = (e.target.value / 100).toFixed(2);
+});
+
+// 최적화 버튼
+document.getElementById('optimizeBtn').addEventListener('click', function() {
+    this.textContent = '⏳ AI 분석 중...';
+    this.disabled = true;
+    setTimeout(() => {
+        coolingApplied = true;
+        // 위험 랙 선제 냉각
+        racks.forEach(r => {
+            const futureTemp = predictFutureTemp(r, 30);
+            if (futureTemp > 32) {
+                r.cooling = Math.min(1, (futureTemp - 28) / 12);
+            }
+        });
+        // CRAC 활성화
+        cracs.forEach(c => c.active = true);
+        // 통계 업데이트
+        const savings = Math.floor(Math.random() * 400 + 1100);
+        document.getElementById('savingsAmount').textContent = savings.toLocaleString() + ' kWh';
+        document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector('.time-btn[data-time="-1"]').classList.add('active');
+        timeOffset = 30;
+        this.textContent = '⚡ AI 선제 냉각 최적화';
+        this.disabled = false;
+    }, 1500);
+});
+
+// 초기화
+document.getElementById('resetBtn').addEventListener('click', () => {
+    coolingApplied = false;
+    timeOffset = 0;
+    racks.forEach(r => {
+        r.temp = r.baseTemp;
+        r.cooling = 0;
+        r.load = Math.random() * 0.8 + 0.2;
+    });
+    cracs.forEach((c, i) => c.active = i < 6);
+    document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector('.time-btn[data-time="0"]').classList.add('active');
+});
+
+// ============ 차트 ============
+const tempCtx = document.getElementById('tempChart').getContext('2d');
+const tempChart = new Chart(tempCtx, {
+    type: 'line',
+    data: {
+        labels: ['현재','5분','10분','15분','20분','25분','30분','35분','40분','45분','50분','55분','60분'],
+        datasets: [
+            {
+                label: '실측 평균 온도',
+                data: [26.4,26.8,27.3,27.9,28.5,29.1,29.6,30.0,30.3,30.5,30.6,30.6,30.5],
+                borderColor: '#ff6b6b',
+                backgroundColor: 'rgba(255,107,107,0.1)',
+                tension: 0.4, fill: true, borderWidth: 2
+            },
+            {
+                label: 'AI 예측 (냉각 없음)',
+                data: [26.4,27.2,28.3,29.7,31.2,32.8,34.5,36.1,37.5,38.5,39.1,39.3,39.0],
+                borderColor: '#ffa726',
+                borderDash: [5,5],
+                tension: 0.4, fill: false, borderWidth: 2
+            },
+            {
+                label: 'AI 예측 (선제 냉각 적용)',
+                data: [26.4,26.6,26.8,27.0,27.1,27.2,27.2,27.1,27.0,26.9,26.8,26.7,26.6],
+                borderColor: '#00d4ff',
+                backgroundColor: 'rgba(0,212,255,0.15)',
+                tension: 0.4, fill: true, borderWidth: 2.5
+            }
+        ]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+            legend: { labels: { color: '#d4dce8', font: { size: 11 } } }
+        },
+        scales: {
+            y: {
+                min: 20, max: 42,
+                ticks: { color: '#7a8699', callback: v => v + '°C' },
+                grid: { color: 'rgba(255,255,255,0.05)' }
+            },
+            x: {
+                ticks: { color: '#7a8699' },
+                grid: { color: 'rgba(255,255,255,0.05)' }
+            }
+        }
+    }
+});
+
+// ============ 작업 목록 ============
+const jobs = [
+    { name: 'GPT-4 파인튜닝', status: 'running', gpu: 8, flops: '2.5 PFLOPS', mem: '640 GB', dur: '4h 30m', heat: '높음', rack: 'C-04, C-05' },
+    { name: 'Stable Diffusion XL', status: 'running', gpu: 4, flops: '1.2 PFLOPS', mem: '320 GB', dur: '2h 15m', heat: '중간', rack: 'B-07' },
+    { name: 'LLaMA-70B 추론', status: 'running', gpu: 6, flops: '1.8 PFLOPS', mem: '480 GB', dur: '3h 00m', heat: '높음', rack: 'D-02, D-03' },
+    { name: '데이터 전처리 파이프라인', status: 'pending', gpu: 2, flops: '0.5 PFLOPS', mem: '128 GB', dur: '45m', heat: '낮음', rack: 'A-09' },
+    { name: '비전 모델 학습', status: 'pending', gpu: 4, flops: '1.0 PFLOPS', mem: '256 GB', dur: '1h 50m', heat: '중간', rack: 'E-05' },
+    { name: '음성 인식 배치', status: 'completed', gpu: 2, flops: '0.4 PFLOPS', mem: '96 GB', dur: '30m', heat: '낮음', rack: 'B-02' },
+];
+
+function renderJobs() {
+    const list = document.getElementById('jobList');
+    list.innerHTML = '';
+    jobs.forEach(j => {
+        const heatColor = j.heat === '높음' ? '#ff5252' : j.heat === '중간' ? '#ffab00' : '#4caf50';
+        const statusLabel = j.status === 'running' ? '실행 중' : j.status === 'pending' ? '대기 중' : '완료';
+        const el = document.createElement('div');
+        el.className = 'job-item';
+        el.innerHTML = `
+            <div class="job-header">
+                <span class="job-name">${j.name}</span>
+                <span class="job-status status-${j.status}">${statusLabel}</span>
+            </div>
+            <div class="job-details">
+                <span>GPU</span><span>${j.gpu}개</span>
+                <span>연산량</span><span>${j.flops}</span>
+                <span>메모리</span><span>${j.mem}</span>
+                <span>예상 시간</span><span>${j.dur}</span>
+                <span>발열 예측</span><span style="color:${heatColor};font-weight:600;">${j.heat}</span>
+                <span>배정 랙</span><span>${j.rack}</span>
+            </div>
+        `;
+        list.appendChild(el);
+    });
+}
+renderJobs();
+
+// ============ 실시간 통계 업데이트 ============
+setInterval(() => {
+    const avg = racks.reduce((s,r) => s + r.temp, 0) / racks.length;
+    const maxR = racks.reduce((m,r) => r.temp > m.temp ? r : m, racks[0]);
+    const predMax = Math.max(...racks.map(r => predictFutureTemp(r, 30)));
+    document.getElementById('avgTemp').innerHTML = `${avg.toFixed(1)}<span class="stat-unit">°C</span>`;
+    document.getElementById('maxTemp').innerHTML = `${maxR.temp.toFixed(1)}<span class="stat-unit">°C</span>`;
+    document.getElementById('predMax').innerHTML = `${predMax.toFixed(1)}<span class="stat-unit">°C</span>`;
+    document.getElementById('cracCount').innerHTML = `${cracs.filter(c=>c.active).length}<span class="stat-unit">/${cracs.length}</span>`;
+}, 1500);
+</script>
+</body>
+</html>
